@@ -1222,6 +1222,15 @@ namespace rtsp_stream {
           config.audio.flags[audio::config_t::HIGH_QUALITY] = (content.find("0.0.0.0"sv) == std::string::npos);
         }
       }
+
+      // Override the client-selected quality only for two-channel stereo audio.
+      if (config::audio.stereo_audio_quality == "normal") {
+        config.audio.flags[audio::config_t::HIGH_QUALITY] = false;
+        BOOST_LOG(info) << "Forcing stereo audio quality to normal (96 kbps)"sv;
+      } else if (config::audio.stereo_audio_quality == "high") {
+        config.audio.flags[audio::config_t::HIGH_QUALITY] = true;
+        BOOST_LOG(info) << "Forcing stereo audio quality to high (512 kbps)"sv;
+      }
     } else if (session.surround_params.length() > 3) {
       // Channels
       std::uint8_t c = session.surround_params[0] - '0';

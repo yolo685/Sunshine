@@ -87,7 +87,37 @@ namespace {
     std::string original_gamepad_driver_;  ///< Gamepad driver preference restored after each test.
   };
 
+  /**
+   * @brief Preserve and reset the stereo audio quality setting for parser tests.
+   */
+  class StereoAudioQualityConfigTest: public testing::Test {
+  protected:
+    void SetUp() override {
+      previous_quality_ = config::audio.stereo_audio_quality;
+      config::audio.stereo_audio_quality = "auto";
+    }
+
+    void TearDown() override {
+      config::audio.stereo_audio_quality = std::move(previous_quality_);
+    }
+
+  private:
+    std::string previous_quality_;
+  };
+
 }  // namespace
+
+TEST_F(StereoAudioQualityConfigTest, AcceptsAllSupportedModes) {
+  for (const auto *value : {"auto", "normal", "high"}) {
+    config::apply_config_for_test(std::string {"stereo_audio_quality = "} + value + "\n");
+    EXPECT_EQ(std::string {value}, config::audio.stereo_audio_quality);
+  }
+}
+
+TEST_F(StereoAudioQualityConfigTest, IgnoresUnsupportedMode) {
+  config::apply_config_for_test("stereo_audio_quality = ultra\n");
+  EXPECT_EQ("auto", config::audio.stereo_audio_quality);
+}
 
 TEST_F(ConfigPersistenceTest, AppendsMissingOptionWithoutReplacingExistingText) {
   ASSERT_EQ(file_handler::write_file(config_file().string().c_str(), "# retained comment"), 0);

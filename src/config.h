@@ -227,6 +227,7 @@ namespace config {
   struct audio_t {
     std::string sink;  ///< Audio output device/sink to use for audio capture
     std::string virtual_sink;  ///< Virtual audio sink for audio routing
+    std::string stereo_audio_quality;  ///< Stereo audio quality override: auto, normal, or high
     bool stream;  ///< Enable audio streaming to clients
     bool install_steam_drivers;  ///< Install Steam audio drivers for enhanced compatibility
   };

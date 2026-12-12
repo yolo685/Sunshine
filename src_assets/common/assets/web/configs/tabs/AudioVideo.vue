@@ -75,6 +75,17 @@ const config = ref(props.config)
               default="true"
     ></Checkbox>
 
+    <!-- Stereo Audio Quality -->
+    <div class="mb-3">
+      <label for="stereo_audio_quality" class="form-label">{{ $t('config.stereo_audio_quality') }}</label>
+      <select id="stereo_audio_quality" class="form-select" v-model="config.stereo_audio_quality">
+        <option value="auto">{{ $t('config.stereo_audio_quality_auto') }}</option>
+        <option value="normal">{{ $t('config.stereo_audio_quality_normal') }}</option>
+        <option value="high">{{ $t('config.stereo_audio_quality_high') }}</option>
+      </select>
+      <div class="form-text">{{ $t('config.stereo_audio_quality_desc') }}</div>
+    </div>
+
     <AdapterNameSelector
         :platform="platform"
         :config="config"
