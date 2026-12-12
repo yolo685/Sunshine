@@ -897,6 +897,30 @@ supported on the current platform.
     </tr>
 </table>
 
+### stereo_audio_quality
+
+<table>
+    <tr>
+        <td>Description</td>
+        <td colspan="2">
+            Controls the quality selected for two-channel stereo audio. This setting does not affect surround audio.
+            `auto` preserves the existing client-driven behavior, `normal` forces 96 Kbps, and `high` forces 512 Kbps.
+        </td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colspan="2">@code{}
+            auto
+            @endcode</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colspan="2">@code{}
+            stereo_audio_quality = normal
+            @endcode</td>
+    </tr>
+</table>
+
 ### install_steam_audio_drivers
 
 <table>
