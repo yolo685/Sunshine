@@ -1263,6 +1263,15 @@ namespace rtsp_stream {
     // by using FEC percentage and audio quality settings. If the calculated bitrate ends up
     // too low, we'll allow it to exceed the limits rather than reducing the encoding bitrate
     // down to nearly nothing.
+    const auto clientMaximumBitrateKbps = config.monitor.bitrate;
+    const auto clientConfiguredBitrateKbps = configuredBitrateKbps;
+    const auto effectiveHighQualityAudio = config.audio.flags[audio::config_t::HIGH_QUALITY];
+    const std::int64_t audioBitrateAdjustmentRequestedKbps =
+      (effectiveHighQualityAudio ? 256 : 96) * config.audio.channels;
+    std::int64_t fecAdjustedBitrateKbps = clientConfiguredBitrateKbps;
+    std::int64_t audioBitrateAdjustmentAppliedKbps = 0;
+    std::int64_t avOverheadAdjustmentAppliedKbps = 0;
+
     if (configuredBitrateKbps) {
       BOOST_LOG(debug) << "Client configured bitrate is "sv << configuredBitrateKbps << " Kbps"sv;
 
@@ -1271,18 +1280,39 @@ namespace rtsp_stream {
       if (config::stream.fec_percentage <= 80) {
         configuredBitrateKbps /= 100.f / (100 - config::stream.fec_percentage);
       }
+      fecAdjustedBitrateKbps = configuredBitrateKbps;
 
       // Adjust the bitrate to account for audio traffic bandwidth usage (capped at 20% reduction).
       // The bitrate per channel is 256 Kbps for high quality mode and 96 Kbps for normal quality.
-      auto audioBitrateAdjustment = (config.audio.flags[audio::config_t::HIGH_QUALITY] ? 256 : 96) * config.audio.channels;
-      configuredBitrateKbps -= std::min((std::int64_t) audioBitrateAdjustment, configuredBitrateKbps / 5);
+      audioBitrateAdjustmentAppliedKbps = std::min(
+        audioBitrateAdjustmentRequestedKbps,
+        configuredBitrateKbps / 5
+      );
+      configuredBitrateKbps -= audioBitrateAdjustmentAppliedKbps;
 
       // Reduce it by another 500Kbps to account for A/V packet overhead and control data
       // traffic (capped at 10% reduction).
-      configuredBitrateKbps -= std::min((std::int64_t) 500, configuredBitrateKbps / 10);
+      avOverheadAdjustmentAppliedKbps = std::min((std::int64_t) 500, configuredBitrateKbps / 10);
+      configuredBitrateKbps -= avOverheadAdjustmentAppliedKbps;
 
       BOOST_LOG(debug) << "Final adjusted video encoding bitrate is "sv << configuredBitrateKbps << " Kbps"sv;
       config.monitor.bitrate = (int) configuredBitrateKbps;
+    }
+
+    if (config.audio.channels == 2) {
+      BOOST_LOG(info)
+        << "Stereo A/V bitrate diagnostic: setting="sv << config::audio.stereo_audio_quality
+        << ", effective_quality="sv << (effectiveHighQualityAudio ? "high"sv : "normal"sv)
+        << ", opus_bitrate="sv << (effectiveHighQualityAudio ? 512 : 96) << " Kbps"sv
+        << ", client_max_video_bitrate="sv << clientMaximumBitrateKbps << " Kbps"sv
+        << ", client_configured_video_bitrate="sv << clientConfiguredBitrateKbps << " Kbps"sv
+        << ", fec_percentage="sv << config::stream.fec_percentage
+        << ", post_fec_video_bitrate="sv << fecAdjustedBitrateKbps << " Kbps"sv
+        << ", audio_budget_requested="sv << audioBitrateAdjustmentRequestedKbps << " Kbps"sv
+        << ", audio_budget_applied="sv << audioBitrateAdjustmentAppliedKbps << " Kbps"sv
+        << ", av_overhead_applied="sv << avOverheadAdjustmentAppliedKbps << " Kbps"sv
+        << ", final_video_bitrate="sv << config.monitor.bitrate << " Kbps"sv
+        << ", budget_applied="sv << (clientConfiguredBitrateKbps != 0 ? "true"sv : "false"sv);
     }
 
     if (config.monitor.videoFormat == 1 && video::active_hevc_mode == 1) {
