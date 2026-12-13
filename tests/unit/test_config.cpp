@@ -8,6 +8,7 @@
 
 // standard includes
 #include <filesystem>
+#include <random>
 #include <string>
 #include <utility>
 
@@ -88,21 +89,38 @@ namespace {
   };
 
   /**
-   * @brief Preserve and reset the stereo audio quality setting for parser tests.
+   * @brief Isolate the applications file and stereo audio quality for parser tests.
    */
   class StereoAudioQualityConfigTest: public testing::Test {
   protected:
     void SetUp() override {
       previous_quality_ = config::audio.stereo_audio_quality;
+      previous_apps_file_ = config::stream.file_apps;
       config::audio.stereo_audio_quality = "auto";
+
+      temp_dir_ = std::filesystem::temp_directory_path() /
+                  ("sunshine_test_stereo_audio_quality_" + std::to_string(std::random_device {}()));  // NOSONAR(cpp:S5443): safe for tests
+      owns_temp_dir_ = std::filesystem::create_directory(temp_dir_);
+      ASSERT_TRUE(owns_temp_dir_);
+
+      const auto apps_file = (temp_dir_ / "apps.json").string();
+      ASSERT_EQ(file_handler::write_file(apps_file.c_str(), R"({"env":{},"apps":[]})"), 0);
+      config::stream.file_apps = apps_file;
     }
 
     void TearDown() override {
       config::audio.stereo_audio_quality = std::move(previous_quality_);
+      config::stream.file_apps = std::move(previous_apps_file_);
+      if (owns_temp_dir_) {
+        std::filesystem::remove_all(temp_dir_);
+      }
     }
 
   private:
     std::string previous_quality_;
+    std::string previous_apps_file_;
+    std::filesystem::path temp_dir_;
+    bool owns_temp_dir_ = false;
   };
 
 }  // namespace
