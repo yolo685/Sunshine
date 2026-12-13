@@ -38,9 +38,15 @@ TEST(CryptoTest, GeneratedCredentialsExposeSubjectAndVerifySignatures) {
   const auto common_name_data = X509_NAME_ENTRY_get_data(common_name_entry);
   ASSERT_NE(common_name_data, nullptr);
 
+#if OPENSSL_VERSION_NUMBER >= 0x40100000L
+  const auto common_name_length = ASN1_STRING_get_length(common_name_data);
+#else
+  const auto common_name_length = static_cast<std::size_t>(ASN1_STRING_length(common_name_data));
+#endif
+
   const std::string_view parsed_common_name {
     reinterpret_cast<const char *>(ASN1_STRING_get0_data(common_name_data)),
-    static_cast<std::size_t>(ASN1_STRING_length(common_name_data))
+    common_name_length
   };
   ASSERT_EQ(parsed_common_name, common_name);
 
