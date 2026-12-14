@@ -1,3 +1,4 @@
+# Re-trigger diagnostic build after Actions re-enabled
 name: Sunshine Stereo Audio Quality CI
 
 on:
