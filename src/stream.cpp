@@ -1851,6 +1851,14 @@ namespace stream {
     auto shutdown_event = mail::man->event<bool>(mail::broadcast_shutdown);
     auto packets = mail::man->queue<audio::packet_t>(mail::audio_packets);
 
+    // Periodically report the actual audio traffic sent, including audio FEC shards.
+    auto audio_stats_start = std::chrono::steady_clock::now();
+    std::uint64_t audio_data_packets = 0;
+    std::uint64_t audio_fec_packets = 0;
+    std::uint64_t audio_opus_payload_bytes = 0;
+    std::uint64_t audio_data_wire_bytes = 0;
+    std::uint64_t audio_fec_wire_bytes = 0;
+
     audio_packet_t audio_packet;
     fec::rs_t rs {reed_solomon_new(RTPA_DATA_SHARDS, RTPA_FEC_SHARDS)};
     crypto::aes_t iv(16);
@@ -1913,6 +1921,9 @@ namespace stream {
           session->localAddress,
         };
         platf::send(send_info);
+        ++audio_data_packets;
+        audio_opus_payload_bytes += (std::uint64_t) bytes;
+        audio_data_wire_bytes += sizeof(audio_packet) + (std::uint64_t) bytes;
 
         auto &fec_packet = session->audio.fec_packet;
         // initialize the FEC header at the beginning of the FEC block
@@ -1940,12 +1951,37 @@ namespace stream {
               session->localAddress,
             };
             platf::send(send_info);
+            ++audio_fec_packets;
+            audio_fec_wire_bytes += sizeof(fec_packet) + (std::uint64_t) bytes;
             BOOST_LOG(verbose) << "Audio FEC ["sv << (sequenceNumber & ~(RTPA_DATA_SHARDS - 1)) << ' ' << x << "] ::  send..."sv;
           }
         }
       } catch (const std::exception &e) {
         BOOST_LOG(error) << "Broadcast audio failed "sv << e.what();
         std::this_thread::sleep_for(100ms);
+      }
+
+      const auto audio_stats_now = std::chrono::steady_clock::now();
+      const auto audio_stats_elapsed = audio_stats_now - audio_stats_start;
+      if (audio_stats_elapsed >= 10s) {
+        const auto interval_seconds = std::chrono::duration<double>(audio_stats_elapsed).count();
+        const auto total_wire_bytes = audio_data_wire_bytes + audio_fec_wire_bytes;
+        const auto audio_rate_kbps = (total_wire_bytes * 8.0) / interval_seconds / 1000.0;
+        BOOST_LOG(info)
+          << "Audio transport diagnostic: interval="sv << interval_seconds
+          << " s, opus_payload="sv << audio_opus_payload_bytes
+          << " bytes, data_packets="sv << audio_data_packets
+          << ", data_wire="sv << audio_data_wire_bytes
+          << " bytes, fec_packets="sv << audio_fec_packets
+          << ", fec_wire="sv << audio_fec_wire_bytes
+          << " bytes, total_wire="sv << total_wire_bytes
+          << " bytes, rate="sv << audio_rate_kbps << " Kbps";
+        audio_stats_start = audio_stats_now;
+        audio_data_packets = 0;
+        audio_fec_packets = 0;
+        audio_opus_payload_bytes = 0;
+        audio_data_wire_bytes = 0;
+        audio_fec_wire_bytes = 0;
       }
     }
 
